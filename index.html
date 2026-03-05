@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Attendance Management System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet" />
+    <!-- SheetJS for real Excel export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --primary: #6c63ff;
+            --primary-dark: #5548e0;
+            --secondary: #f857a6;
+            --accent: #43e97b;
+            --danger: #ff5f6d;
+            --warning: #ffc371;
+            --bg: #0f0f1a;
+            --card: #1a1a2e;
+            --card2: #16213e;
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #e8e8f0;
+            --muted: #888;
+            --radius: 16px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* ---- Background orbs ---- */
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        body::before {
+            width: 600px;
+            height: 600px;
+            background: rgba(108, 99, 255, 0.18);
+            top: -200px;
+            left: -200px;
+        }
+
+        body::after {
+            width: 500px;
+            height: 500px;
+            background: rgba(248, 87, 166, 0.13);
+            bottom: -150px;
+            right: -150px;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 30px 20px 60px;
+        }
+
+        /* ---- Header ---- */
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .header h1 {
+            font-size: 2.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff 30%, var(--primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.2;
+        }
+
+        .header p {
+            color: var(--muted);
+            margin-top: 8px;
+            font-size: 0.95rem;
+        }
+
+        /* ---- Live Date/Time Bar ---- */
+        .datetime-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 24px;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+        }
+
+        .dt-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        .dt-icon {
+            font-size: 1.2rem;
+        }
+
+        .dt-label {
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 500;
+        }
+
+        .dt-value {
+            font-weight: 700;
+            color: #fff;
+            font-size: 1rem;
+        }
+
+        .dt-day {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+            font-size: 1.1rem;
+        }
+
+        /* ---- Stats Row ---- */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            transition: transform 0.25s, border-color 0.25s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            border-radius: var(--radius) var(--radius) 0 0;
+        }
+
+        .stat-card.blue::before {
+            background: linear-gradient(90deg, var(--primary), #a78bfa);
+        }
+
+        .stat-card.green::before {
+            background: linear-gradient(90deg, var(--accent), #06d6a0);
+        }
+
+        .stat-card.red::before {
+            background: linear-gradient(90deg, var(--danger), var(--secondary));
+        }
+
+        .stat-card.orange::before {
+            background: linear-gradient(90deg, var(--warning), var(--secondary));
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(108, 99, 255, 0.4);
+        }
+
+        .stat-num {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1;
+        }
+
+        .stat-label {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin-top: 6px;
+            font-weight: 500;
+        }
+
+        /* ---- Section cards ---- */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title .icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+        }
+
+        /* ---- Date selector row ---- */
+        .action-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .action-row label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            font-weight: 500;
+        }
+
+        input[type="date"],
+        input[type="month"],
+        input[type="text"],
+        select {
+            background: var(--card2);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="date"]:focus,
+        input[type="month"]:focus,
+        input[type="text"]:focus,
+        select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Fix date/month picker icon colour */
+        input[type="date"]::-webkit-calendar-picker-indicator,
+        input[type="month"]::-webkit-calendar-picker-indicator {
+            filter: invert(1) opacity(0.6);
+            cursor: pointer;
+        }
+
+        /* ---- Buttons ---- */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, filter 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.1);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(108, 99, 255, 0.3);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #43e97b, #38f9d7);
+            color: #0a2e1a;
+            box-shadow: 0 4px 15px rgba(67, 233, 123, 0.3);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), var(--secondary));
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(255, 95, 109, 0.3);
+        }
+
+        .btn-orange {
+            background: linear-gradient(135deg, var(--warning), #ff9966);
+            color: #2a1500;
+            box-shadow: 0 4px 15px rgba(255, 195, 113, 0.3);
+        }
+
+        .btn-excel {
+            background: linear-gradient(135deg, #1d6f42, #27ae60);
+            color: #fff;
+            box-shadow: 0 4px 15px rgba(29, 111, 66, 0.4);
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.78rem;
+        }
+
+        /* ---- Attendance Table ---- */
+        .table-wrap {
+            overflow-x: auto;
+            border-radius: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead th {
+            background: rgba(108, 99, 255, 0.15);
+            color: var(--primary);
+            padding: 13px 16px;
+            text-align: left;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tbody tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+
+        tbody tr:last-child {
+            border-bottom: none;
+        }
+
+        tbody tr:hover {
+            background: rgba(108, 99, 255, 0.07);
+        }
+
+        tbody td {
+            padding: 14px 16px;
+            font-size: 0.9rem;
+            vertical-align: middle;
+        }
+
+        .roll-no {
+            color: var(--muted);
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .student-name {
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .status-pill {
+            display: inline-block;
+            padding: 4px 14px;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .pill-present {
+            background: rgba(67, 233, 123, 0.15);
+            color: #43e97b;
+        }
+
+        .pill-absent {
+            background: rgba(255, 95, 109, 0.15);
+            color: #ff5f6d;
+        }
+
+        /* Attendance status select custom */
+        .status-select {
+            padding: 7px 10px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            min-width: 110px;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%23888' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+            background-size: 18px;
+            padding-right: 30px;
+            cursor: pointer;
+        }
+
+        .status-select.present {
+            background-color: rgba(67, 233, 123, 0.12);
+            border: 1px solid rgba(67, 233, 123, 0.4);
+            color: #43e97b;
+        }
+
+        .status-select.absent {
+            background-color: rgba(255, 95, 109, 0.12);
+            border: 1px solid rgba(255, 95, 109, 0.4);
+            color: #ff5f6d;
+        }
+
+        /* ---- Percentage bar ---- */
+        .pct-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 150px;
+        }
+
+        .pct-bar {
+            flex: 1;
+            height: 7px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .pct-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        .pct-high {
+            background: linear-gradient(90deg, var(--accent), #38f9d7);
+        }
+
+        .pct-mid {
+            background: linear-gradient(90deg, var(--warning), #ff9966);
+        }
+
+        .pct-low {
+            background: linear-gradient(90deg, var(--danger), var(--secondary));
+        }
+
+        .pct-text {
+            font-size: 0.82rem;
+            font-weight: 700;
+            min-width: 42px;
+            text-align: right;
+        }
+
+        /* ---- Report table (summary) ---- */
+        .report-section {
+            display: none;
+        }
+
+        .report-section.active {
+            display: block;
+        }
+
+        /* ---- Student Management ---- */
+        .student-mgmt-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .student-list-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(108, 99, 255, 0.12);
+            border: 1px solid rgba(108, 99, 255, 0.25);
+            color: #c4bfff;
+            padding: 5px 12px;
+            border-radius: 100px;
+            font-size: 0.82rem;
+            font-weight: 500;
+        }
+
+        .chip-remove {
+            cursor: pointer;
+            color: var(--danger);
+            font-weight: 700;
+            font-size: 0.9rem;
+            line-height: 1;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+            background: none;
+            border: none;
+        }
+
+        .chip-remove:hover {
+            opacity: 1;
+        }
+
+        /* ---- Toast ---- */
+        #toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--card);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 100px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+            opacity: 0;
+            z-index: 999;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* ---- Divider ---- */
+        .divider {
+            height: 1px;
+            background: var(--border);
+            margin: 24px 0;
+        }
+
+        /* ---- Alert-low badge ---- */
+        .low-alert {
+            display: inline-block;
+            background: rgba(255, 95, 109, 0.15);
+            color: var(--danger);
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        /* Responsive */
+        @media (max-width: 700px) {
+            .header h1 {
+                font-size: 1.7rem;
+            }
+
+            .card {
+                padding: 18px;
+            }
+
+            .action-row {
+                gap: 8px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="toast">✅ Attendance Saved!</div>
+
+    <div class="wrapper">
+
+        <!-- Header -->
+        <div class="header">
+            <div class="header-badge">📋 Student Tracker</div>
+            <h1>Attendance Management</h1>
+            <p>Track, analyse and export student attendance seamlessly</p>
+        </div>
+
+        <!-- Live Date/Time Bar -->
+        <div class="datetime-bar">
+            <div class="dt-item">
+                <span class="dt-icon">📅</span>
+                <div>
+                    <div class="dt-label">TODAY</div>
+                    <div class="dt-value" id="liveDate">—</div>
+                </div>
+            </div>
+            <div class="dt-item">
+                <span class="dt-icon">🗓️</span>
+                <div>
+                    <div class="dt-label">DAY</div>
+                    <div class="dt-value dt-day" id="liveDay">—</div>
+                </div>
+            </div>
+            <div class="dt-item">
+                <span class="dt-icon">⏰</span>
+                <div>
+                    <div class="dt-label">TIME</div>
+                    <div class="dt-value" id="liveTime">—</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="stats-row">
+            <div class="stat-card blue">
+                <div class="stat-num" id="statTotal">0</div>
+                <div class="stat-label">Total Students</div>
+            </div>
+            <div class="stat-card green">
+                <div class="stat-num" id="statPresent">0</div>
+                <div class="stat-label">Present Today</div>
+            </div>
+            <div class="stat-card red">
+                <div class="stat-num" id="statAbsent">0</div>
+                <div class="stat-label">Absent Today</div>
+            </div>
+            <div class="stat-card orange">
+                <div class="stat-num" id="statDays">0</div>
+                <div class="stat-label">Days Recorded</div>
+            </div>
+        </div>
+
+        <!-- ===== MARK ATTENDANCE ===== -->
+        <div class="card">
+            <div class="card-title">
+                <span class="icon">✍️</span> Mark Attendance
+            </div>
+
+            <div class="action-row">
+                <label for="date">Select Date:</label>
+                <input type="date" id="date" />
+                <button class="btn btn-success" onclick="autoPresent()">✅ All Present</button>
+                <button class="btn btn-danger" onclick="autoAbsent()">❌ All Absent</button>
+                <button class="btn btn-primary" onclick="saveAttendance()">💾 Save</button>
+            </div>
+
+            <div class="table-wrap">
+                <table id="attendanceTable">
+                    <thead>
+                        <tr>
+                            <th>Roll No.</th>
+                            <th>Student Name</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentTableBody">
+                        <!-- Rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ===== STUDENT LIST MANAGEMENT ===== -->
+        <div class="card">
+            <div class="card-title">
+                <span class="icon">👥</span> Students
+            </div>
+            <div class="student-mgmt-row">
+                <input type="text" id="newStudentName" placeholder="Enter student name…"
+                    style="flex:1; min-width:180px;" />
+                <button class="btn btn-primary" onclick="addStudent()">➕ Add Student</button>
+            </div>
+            <div class="student-list-chips" id="studentChips"></div>
+        </div>
+
+        <!-- ===== ATTENDANCE REPORT ===== -->
+        <div class="card">
+            <div class="card-title">
+                <span class="icon">📊</span> Attendance Report & Export
+            </div>
+
+            <div class="action-row">
+                <label for="reportMonth">Month:</label>
+                <input type="month" id="reportMonth" />
+                <button class="btn btn-primary" onclick="showReport()">📊 Generate Report</button>
+                <button class="btn btn-excel" onclick="exportExcel()">⬇️ Download Excel</button>
+            </div>
+
+            <div id="reportContainer" class="report-section">
+                <div class="divider"></div>
+                <div class="table-wrap">
+                    <table id="reportTable">
+                        <thead>
+                            <tr>
+                                <th>Roll No.</th>
+                                <th>Student Name</th>
+                                <th>Present Days</th>
+                                <th>Absent Days</th>
+                                <th>Total Days</th>
+                                <th>Attendance %</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== ATTENDANCE LOG ===== -->
+        <div class="card">
+            <div class="card-title">
+                <span class="icon">🗃️</span> Attendance Log
+            </div>
+            <div class="action-row">
+                <select id="logFilter" onchange="renderLog()">
+                    <option value="all">All Dates</option>
+                </select>
+                <button class="btn btn-danger btn-sm" onclick="clearLog()">🗑️ Clear All Data</button>
+            </div>
+            <div class="table-wrap">
+                <table id="logTable">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Day</th>
+                            <th>Student Name</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logBody">
+                        <tr>
+                            <td colspan="4" style="color:var(--muted); text-align:center; padding:30px;">No records yet.
+                                Save attendance to see log.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div><!-- /wrapper -->
+
+    <script>
+        // ============================================================
+        // DATA
+        // ============================================================
+        const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+        const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+        let students = [
+            "Abinesh.T", "Amalesan.P", "Anbuselvan.P", "Jeeva.G", "Lakshmanan.M",
+            "Madhan.S", "Muthukumaran.M", "Parthasarathi.M", "Parthasarathy.M",
+            "Prabhu.K", "Ranjith.M", "Saravanakumar.K", "Sathiyamoorthi.K", "Vignesh.S", "Vishwa.S"
+        ];
+
+        // attendanceData: { "YYYY-MM-DD": { "StudentName": "Present"|"Absent", ... }, ... }
+        let attendanceData = JSON.parse(localStorage.getItem("ams_data") || "{}");
+        let savedStudents = JSON.parse(localStorage.getItem("ams_students") || "null");
+        if (savedStudents) students = savedStudents;
+
+        // ============================================================
+        // LIVE CLOCK
+        // ============================================================
+        function updateClock() {
+            const now = new Date();
+            const day = DAYS[now.getDay()];
+            const date = now.getDate().toString().padStart(2, "0");
+            const month = MONTHS[now.getMonth()];
+            const year = now.getFullYear();
+            const hh = now.getHours().toString().padStart(2, "0");
+            const mm = now.getMinutes().toString().padStart(2, "0");
+            const ss = now.getSeconds().toString().padStart(2, "0");
+            document.getElementById("liveDate").textContent = `${date} ${month} ${year}`;
+            document.getElementById("liveDay").textContent = day;
+            document.getElementById("liveTime").textContent = `${hh}:${mm}:${ss}`;
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Set today's date as default
+        (function setDefaultDate() {
+            const today = new Date();
+            const y = today.getFullYear();
+            const m = String(today.getMonth() + 1).padStart(2, "0");
+            const d = String(today.getDate()).padStart(2, "0");
+            document.getElementById("date").value = `${y}-${m}-${d}`;
+
+            const ym = `${y}-${m}`;
+            document.getElementById("reportMonth").value = ym;
+        })();
+
+        // ============================================================
+        // RENDER ATTENDANCE TABLE
+        // ============================================================
+        function renderAttendanceTable() {
+            const tbody = document.getElementById("studentTableBody");
+            const date = document.getElementById("date").value;
+            const saved = attendanceData[date] || {};
+            tbody.innerHTML = "";
+
+            students.forEach((name, idx) => {
+                const status = saved[name] || "Present";
+                const row = document.createElement("tr");
+                row.innerHTML = `
+      <td class="roll-no">${String(idx + 1).padStart(2, "0")}</td>
+      <td><span class="student-name">${name}</span></td>
+      <td>
+        <select class="status-select ${status.toLowerCase()}" data-student="${name}" onchange="onStatusChange(this)">
+          <option value="Present" ${status === "Present" ? "selected" : ""}>✅ Present</option>
+          <option value="Absent"  ${status === "Absent" ? "selected" : ""}>❌ Absent</option>
+        </select>
+      </td>`;
+                tbody.appendChild(row);
+            });
+            updateStats();
+        }
+
+        function onStatusChange(sel) {
+            sel.className = `status-select ${sel.value.toLowerCase()}`;
+            updateStats();
+        }
+
+        document.getElementById("date").addEventListener("change", renderAttendanceTable);
+
+        // ============================================================
+        // AUTO MARK
+        // ============================================================
+        function autoPresent() {
+            document.querySelectorAll(".status-select").forEach(s => {
+                s.value = "Present";
+                s.className = "status-select present";
+            });
+            updateStats();
+        }
+        function autoAbsent() {
+            document.querySelectorAll(".status-select").forEach(s => {
+                s.value = "Absent";
+                s.className = "status-select absent";
+            });
+            updateStats();
+        }
+
+        // ============================================================
+        // SAVE
+        // ============================================================
+        function saveAttendance() {
+            const date = document.getElementById("date").value;
+            if (!date) { showToast("⚠️ Please select a date first!"); return; }
+
+            const rec = {};
+            document.querySelectorAll(".status-select").forEach(s => {
+                rec[s.dataset.student] = s.value;
+            });
+            attendanceData[date] = rec;
+            persist();
+            updateStats();
+            renderLog();
+            showToast("💾 Attendance saved for " + formatDate(date));
+        }
+
+        // ============================================================
+        // STATS
+        // ============================================================
+        function updateStats() {
+            document.getElementById("statTotal").textContent = students.length;
+            const selects = document.querySelectorAll(".status-select");
+            let present = 0;
+            selects.forEach(s => { if (s.value === "Present") present++; });
+            document.getElementById("statPresent").textContent = present;
+            document.getElementById("statAbsent").textContent = students.length - present;
+            document.getElementById("statDays").textContent = Object.keys(attendanceData).length;
+        }
+
+        // ============================================================
+        // REPORT
+        // ============================================================
+        function showReport() {
+            const month = document.getElementById("reportMonth").value;
+            if (!month) { showToast("⚠️ Please select a month!"); return; }
+
+            const tbody = document.getElementById("reportBody");
+            tbody.innerHTML = "";
+
+            // Gather all dates in selected month
+            const datesInMonth = Object.keys(attendanceData).filter(d => d.startsWith(month));
+            const totalDays = datesInMonth.length;
+
+            if (totalDays === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:30px;">No attendance data for this month.</td></tr>`;
+                document.getElementById("reportContainer").classList.add("active");
+                return;
+            }
+
+            students.forEach((name, idx) => {
+                let presentCount = 0, absentCount = 0;
+                datesInMonth.forEach(d => {
+                    const status = attendanceData[d][name] || "Absent";
+                    if (status === "Present") presentCount++;
+                    else absentCount++;
+                });
+                const pct = Math.round((presentCount / totalDays) * 100);
+                const pctClass = pct >= 75 ? "pct-high" : pct >= 50 ? "pct-mid" : "pct-low";
+                const pctColor = pct >= 75 ? "#43e97b" : pct >= 50 ? "#ffc371" : "#ff5f6d";
+                const lowBadge = pct < 75 ? `<span class="low-alert">LOW</span>` : "";
+
+                const row = document.createElement("tr");
+                row.innerHTML = `
+      <td class="roll-no">${String(idx + 1).padStart(2, "0")}</td>
+      <td><span class="student-name">${name}</span>${lowBadge}</td>
+      <td style="color:#43e97b; font-weight:700;">${presentCount}</td>
+      <td style="color:#ff5f6d; font-weight:700;">${absentCount}</td>
+      <td style="font-weight:600;">${totalDays}</td>
+      <td>
+        <div class="pct-bar-wrap">
+          <div class="pct-bar"><div class="pct-fill ${pctClass}" style="width:${pct}%"></div></div>
+          <span class="pct-text" style="color:${pctColor}">${pct}%</span>
+        </div>
+      </td>`;
+                tbody.appendChild(row);
+            });
+
+            document.getElementById("reportContainer").classList.add("active");
+        }
+
+        // ============================================================
+        // LOG
+        // ============================================================
+        function renderLog() {
+            const filter = document.getElementById("logFilter").value;
+            const tbody = document.getElementById("logBody");
+            const filterSel = document.getElementById("logFilter");
+
+            // Rebuild filter options
+            const allDates = Object.keys(attendanceData).sort().reverse();
+            const prev = filterSel.value;
+            filterSel.innerHTML = `<option value="all">All Dates</option>`;
+            allDates.forEach(d => {
+                const opt = document.createElement("option");
+                opt.value = d; opt.textContent = formatDate(d);
+                filterSel.appendChild(opt);
+            });
+            filterSel.value = prev;
+
+            tbody.innerHTML = "";
+            if (allDates.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:30px;">No records yet.</td></tr>`;
+                return;
+            }
+
+            const dates = filter === "all" ? allDates : [filter];
+            let anyRow = false;
+            dates.forEach(d => {
+                if (!attendanceData[d]) return;
+                const dayName = DAYS[new Date(d + "T00:00:00").getDay()];
+                Object.entries(attendanceData[d]).forEach(([name, status]) => {
+                    anyRow = true;
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+        <td style="font-weight:600;">${formatDate(d)}</td>
+        <td style="color:#a78bfa; font-weight:600;">${dayName}</td>
+        <td>${name}</td>
+        <td><span class="status-pill ${status === "Present" ? "pill-present" : "pill-absent"}">${status}</span></td>`;
+                    tbody.appendChild(row);
+                });
+            });
+            if (!anyRow) {
+                tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:30px;">No records for selection.</td></tr>`;
+            }
+        }
+
+        function clearLog() {
+            if (!confirm("Clear ALL attendance data? This cannot be undone.")) return;
+            attendanceData = {};
+            persist();
+            renderLog();
+            updateStats();
+            showToast("🗑️ All data cleared");
+        }
+
+        // ============================================================
+        // STUDENT MANAGEMENT
+        // ============================================================
+        function renderChips() {
+            const wrap = document.getElementById("studentChips");
+            wrap.innerHTML = "";
+            students.forEach((name, i) => {
+                const chip = document.createElement("span");
+                chip.className = "chip";
+                chip.innerHTML = `${name} <button class="chip-remove" onclick="removeStudent(${i})" title="Remove">✕</button>`;
+                wrap.appendChild(chip);
+            });
+        }
+
+        function addStudent() {
+            const input = document.getElementById("newStudentName");
+            const name = input.value.trim();
+            if (!name) { showToast("⚠️ Enter a student name"); return; }
+            if (students.includes(name)) { showToast("⚠️ Student already exists"); return; }
+            students.push(name);
+            input.value = "";
+            persistStudents();
+            renderChips();
+            renderAttendanceTable();
+            showToast(`✅ ${name} added`);
+        }
+
+        function removeStudent(idx) {
+            const name = students[idx];
+            if (!confirm(`Remove "${name}" from the list?`)) return;
+            students.splice(idx, 1);
+            persistStudents();
+            renderChips();
+            renderAttendanceTable();
+            showToast(`🗑️ ${name} removed`);
+        }
+
+        // ============================================================
+        // EXCEL EXPORT (real .xlsx via SheetJS)
+        // ============================================================
+        function exportExcel() {
+            const month = document.getElementById("reportMonth").value;
+            const allDates = Object.keys(attendanceData).sort();
+            const filterDates = month ? allDates.filter(d => d.startsWith(month)) : allDates;
+
+            if (filterDates.length === 0) {
+                showToast("⚠️ No data to export for selected month");
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // ── Sheet 1: Daily Attendance ──
+            const dailyRows = [["Roll No.", "Student Name", "Date", "Day", "Status"]];
+            filterDates.forEach(d => {
+                const dayName = DAYS[new Date(d + "T00:00:00").getDay()];
+                students.forEach((name, idx) => {
+                    const status = (attendanceData[d] && attendanceData[d][name]) || "Absent";
+                    dailyRows.push([String(idx + 1).padStart(2, "0"), name, formatDate(d), dayName, status]);
+                });
+            });
+            const ws1 = XLSX.utils.aoa_to_sheet(dailyRows);
+            ws1["!cols"] = [{ wch: 10 }, { wch: 22 }, { wch: 18 }, { wch: 12 }, { wch: 12 }];
+            XLSX.utils.book_append_sheet(wb, ws1, "Daily Attendance");
+
+            // ── Sheet 2: Summary / Percentage ──
+            const totalDays = filterDates.length;
+            const summaryRows = [["Roll No.", "Student Name", "Present Days", "Absent Days", "Total Days", "Attendance %", "Status"]];
+            students.forEach((name, idx) => {
+                let pCnt = 0;
+                filterDates.forEach(d => {
+                    if (attendanceData[d] && attendanceData[d][name] === "Present") pCnt++;
+                });
+                const aCnt = totalDays - pCnt;
+                const pct = totalDays ? Math.round((pCnt / totalDays) * 100) : 0;
+                const flag = pct >= 75 ? "✅ Good" : pct >= 50 ? "⚠️ Average" : "❌ Low";
+                summaryRows.push([String(idx + 1).padStart(2, "0"), name, pCnt, aCnt, totalDays, pct + "%", flag]);
+            });
+            const ws2 = XLSX.utils.aoa_to_sheet(summaryRows);
+            ws2["!cols"] = [{ wch: 10 }, { wch: 22 }, { wch: 14 }, { wch: 13 }, { wch: 11 }, { wch: 14 }, { wch: 14 }];
+            XLSX.utils.book_append_sheet(wb, ws2, "Summary");
+
+            // ── If specific month, also add Date-wise sheet ──
+            if (month) {
+                const pivotHeader = ["Roll No.", "Student Name", ...filterDates.map(d => `${formatDate(d)} (${DAYS[new Date(d + "T00:00:00").getDay()].slice(0, 3)})`), "Total Present", "Total Absent", "Percentage"];
+                const pivotRows = [pivotHeader];
+                students.forEach((name, idx) => {
+                    const row = [String(idx + 1).padStart(2, "0"), name];
+                    let pCnt = 0;
+                    filterDates.forEach(d => {
+                        const s = (attendanceData[d] && attendanceData[d][name]) || "Absent";
+                        row.push(s === "Present" ? "P" : "A");
+                        if (s === "Present") pCnt++;
+                    });
+                    row.push(pCnt, filterDates.length - pCnt, Math.round((pCnt / filterDates.length) * 100) + "%");
+                    pivotRows.push(row);
+                });
+                const ws3 = XLSX.utils.aoa_to_sheet(pivotRows);
+                const widths = [{ wch: 10 }, { wch: 22 }, ...filterDates.map(() => ({ wch: 18 })), { wch: 14 }, { wch: 13 }, { wch: 12 }];
+                ws3["!cols"] = widths;
+                XLSX.utils.book_append_sheet(wb, ws3, "Date-wise Matrix");
+            }
+
+            // ── Sheet: Student List ──
+            const listRows = [["Roll No.", "Student Name"]];
+            students.forEach((n, i) => listRows.push([String(i + 1).padStart(2, "0"), n]));
+            const ws4 = XLSX.utils.aoa_to_sheet(listRows);
+            ws4["!cols"] = [{ wch: 10 }, { wch: 25 }];
+            XLSX.utils.book_append_sheet(wb, ws4, "Student List");
+
+            const fileName = month
+                ? `Attendance_${month.replace("-", "_")}.xlsx`
+                : `Attendance_All.xlsx`;
+            XLSX.writeFile(wb, fileName);
+            showToast("📥 Excel downloaded: " + fileName);
+        }
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        function formatDate(dateStr) {
+            const [y, m, d] = dateStr.split("-");
+            return `${d}/${m}/${y}`;
+        }
+        function persist() {
+            localStorage.setItem("ams_data", JSON.stringify(attendanceData));
+        }
+        function persistStudents() {
+            localStorage.setItem("ams_students", JSON.stringify(students));
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+        }
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        renderAttendanceTable();
+        renderChips();
+        renderLog();
+        updateStats();
+    </script>
+</body>
+
+</html>
